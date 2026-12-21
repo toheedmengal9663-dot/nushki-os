@@ -1,0 +1,63 @@
+name: Build Nushki ISO
+
+on:
+  workflow_dispatch:
+
+jobs:
+  iso:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+
+    steps:
+      - name: Write build script
+        run: |
+          cat > build.sh <<'EOF'
+          #!/bin/bash
+          set -e
+
+          apt-get update
+          apt-get install -y live-build
+          mkdir -p /build && cd /build
+
+          lb config \
+            --distribution trixie \
+            --architectures amd64 \
+            --binary-images iso-hybrid \
+            --archive-areas "main contrib non-free non-free-firmware" \
+            --image-name nushki \
+            --iso-volume "Nushki" \
+            --bootappend-live "boot=live components hostname=nushki username=nushki"
+
+          mkdir -p config/package-lists config/hooks/normal
+          echo "task-xfce-desktop lightdm xfce4-terminal xfce4-taskmanager \
+          xfce4-screenshooter network-manager-gnome firmware-linux firmware-iwlwifi \
+          firmware-realtek firmware-atheros firefox-esr libreoffice-writer \
+          libreoffice-calc vlc mousepad ristretto atril xarchiver gparted synaptic \
+          htop curl sudo git build-essential python3 calamares \
+          calamares-settings-debian" | tr -s ' ' '\n' > config/package-lists/nushki.list.chroot
+
+          cat > config/hooks/normal/9000-name.hook.chroot <<'HOOK'
+          #!/bin/sh
+          sed -i 's/^PRETTY_NAME=.*/PRETTY_NAME="Nushki OS 1.0"/; s/^NAME=.*/NAME="Nushki OS"/' /usr/lib/os-release
+          echo "Welcome to Nushki OS" > /etc/motd
+          HOOK
+          chmod +x config/hooks/normal/9000-name.hook.chroot
+
+          lb build
+          cp *.iso /out/
+          EOF
+
+      - name: Build ISO
+        run: |
+          mkdir -p out
+          docker run --rm --privileged \
+            -v "$PWD/build.sh:/build.sh" \
+            -v "$PWD/out:/out" \
+            debian:trixie bash /build.sh
+
+      - name: Upload ISO
+        uses: actions/upload-artifact@v4
+        with:
+          name: Nushki-ISO
+          path: out/*.iso
+          compression-level: 0
