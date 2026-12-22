@@ -1,11 +1,23 @@
 name: Build Nushki ISO
 on: workflow_dispatch
 
+permissions:
+  contents: write
+
 jobs:
   iso:
     runs-on: ubuntu-latest
-    timeout-minutes: 180
+    timeout-minutes: 240
     steps:
+      - uses: actions/checkout@v4
+
+      - name: Download PS2 emulator
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download --repo PCSX2/pcsx2 \
+            --pattern '*linux-appimage-x64-Qt.AppImage' --output pcsx2.AppImage
+
       - name: Write build script
         run: |
           cat > build.sh <<'EOF'
@@ -22,22 +34,179 @@ jobs:
             --archive-areas "main contrib non-free non-free-firmware" \
             --image-name nushki \
             --iso-volume "Nushki" \
-            --bootappend-live "boot=live components hostname=nushki username=nushki"
+            --bootappend-live "boot=live components hostname=nushki username=nushki quiet splash" \
+            --iso-application "Nushki OS" \
+            --iso-publisher "Nushki Soft and Games" \
+            --iso-preparer "Toheed Ahmed" \
+            --security true --updates true \
+            --mirror-binary "http://deb.debian.org/debian/" \
+            --mirror-binary-security "http://security.debian.org/debian-security"
 
-          mkdir -p config/package-lists config/hooks/normal
+          mkdir -p config/package-lists config/hooks/normal \
+            config/includes.chroot/opt/nushki \
+            config/includes.chroot/usr/local/bin \
+            config/includes.chroot/usr/share/applications
+
           echo "task-xfce-desktop lightdm xfce4-terminal xfce4-taskmanager \
           xfce4-screenshooter network-manager-gnome firmware-linux firmware-iwlwifi \
           firmware-realtek firmware-atheros firefox-esr libreoffice-writer \
           libreoffice-calc vlc mousepad ristretto atril xarchiver gparted synaptic \
           htop curl sudo git build-essential python3 calamares \
-          calamares-settings-debian" | tr -s ' ' '\n' > config/package-lists/nushki.list.chroot
+          calamares-settings-debian \
+          mednafen mednaffe libfuse2t64 weston \
+          supertux supertuxkart extremetuxracer frozen-bubble aisleriot gnome-mines unattended-upgrades apt-listchanges plymouth plymouth-themes" \
+          | tr -s ' ' '\n' > config/package-lists/nushki.list.chroot
 
-          cat > config/hooks/normal/9000-name.hook.chroot <<'HOOK'
+          cp /pcsx2.AppImage config/includes.chroot/opt/nushki/pcsx2.AppImage
+          chmod 755 config/includes.chroot/opt/nushki/pcsx2.AppImage
+
+          cat > config/includes.chroot/usr/share/applications/pcsx2.desktop <<'APP'
+          [Desktop Entry]
+          Type=Application
+          Name=PCSX2 (PS2 Games)
+          Exec=/opt/nushki/pcsx2.AppImage
+          Icon=applications-games
+          Categories=Game;
+          APP
+
+          cat > config/includes.chroot/usr/local/bin/nushki-android <<'AND'
+          #!/bin/bash
+          # First run downloads Android (needs internet)
+          [ -f /var/lib/waydroid/waydroid.cfg ] || sudo waydroid init
+          sudo systemctl start waydroid-container
+          weston --socket=nushki-android --width=480 --height=800 &
+          sleep 3
+          export WAYLAND_DISPLAY=nushki-android
+          waydroid session start &
+          sleep 10
+          waydroid show-full-ui
+          wait
+          AND
+          chmod 755 config/includes.chroot/usr/local/bin/nushki-android
+
+          cat > config/includes.chroot/usr/share/applications/nushki-android.desktop <<'APP'
+          [Desktop Entry]
+          Type=Application
+          Name=Android Apps
+          Exec=nushki-android
+          Terminal=true
+          Icon=phone
+          Categories=System;
+          APP
+
+          cat > config/includes.chroot/opt/nushki/about.txt <<'ABOUT'
+          Nushki OS 1.0
+          Company: Nushki Soft and Games
+          Developer: Toheed Ahmed
+          ABOUT
+
+          cat > config/includes.chroot/usr/share/applications/nushki-about.desktop <<'APP'
+          [Desktop Entry]
+          Type=Application
+          Name=About Nushki OS
+          Exec=mousepad /opt/nushki/about.txt
+          Icon=help-about
+          Categories=System;
+          APP
+
+          cat > config/hooks/normal/9000-nushki.hook.chroot <<'HOOK'
           #!/bin/sh
+          set -e
+          # Windows apps (32-bit and 64-bit) and Android container
+          dpkg --add-architecture i386
+          echo "deb http://deb.debian.org/debian trixie-backports main" > /etc/apt/sources.list.d/backports.list
+          apt-get update
+          DEBIAN_FRONTEND=noninteractive apt-get install -y wine wine64 wine32:i386
+          DEBIAN_FRONTEND=noninteractive apt-get install -y -t trixie-backports waydroid
           sed -i 's/^PRETTY_NAME=.*/PRETTY_NAME="Nushki OS 1.0"/; s/^NAME=.*/NAME="Nushki OS"/' /usr/lib/os-release
-          echo "Welcome to Nushki OS" > /etc/motd
+          cp /opt/nushki/about.txt /etc/motd
+          printf 'Nushki OS 1.0 \\n \\l\n' > /etc/issue
+          echo 'Nushki OS 1.0' > /etc/issue.net
+          sed -i 's/^HOME_URL=.*/HOME_URL="https:\/\/github.com\/toheedmengal9663-dot\/nushki-os"/' /usr/lib/os-release || true
+          plymouth-set-default-theme nushki || true
+          mkdir -p /usr/share/images/desktop-base
+          ln -sf /usr/share/backgrounds/nushki.png /usr/share/images/desktop-base/default
+          ln -sf /usr/share/backgrounds/nushki.png /usr/share/images/desktop-base/desktop-background
+          sed -i 's/Debian GNU\/Linux/Nushki OS/g; s/Debian/Nushki OS/g' /etc/calamares/branding/*/branding.desc 2>/dev/null || true
+          update-initramfs -u -k all
           HOOK
-          chmod +x config/hooks/normal/9000-name.hook.chroot
+          chmod +x config/hooks/normal/9000-nushki.hook.chroot
+
+
+          # ---------- Nushki branding, updates, boot splash ----------
+          apt-get install -y imagemagick fonts-dejavu-core
+          B=/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf
+          R=/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf
+          T=config/includes.chroot/usr/share/plymouth/themes/nushki
+          mkdir -p $T config/includes.chroot/usr/share/backgrounds \
+            config/includes.chroot/etc/lightdm config/includes.chroot/etc/apt/apt.conf.d \
+            config/includes.chroot/etc/default/grub.d \
+            config/includes.binary/isolinux config/includes.binary/boot/grub \
+            config/hooks/normal
+
+          convert -background none -fill white -font $B -pointsize 140 label:"Nushki" \
+            \( -background none -fill "#9fb3d9" -font $R -pointsize 34 label:"by Nushki Soft and Games" \) \
+            -gravity center -append $T/logo.png
+          convert -size 1920x1080 gradient:"#0b1020-#1b2a5a" $T/logo.png -gravity center -composite \
+            config/includes.chroot/usr/share/backgrounds/nushki.png
+          convert -size 640x480 gradient:"#0b1020-#1b2a5a" \( $T/logo.png -resize 560x \) \
+            -gravity center -composite config/includes.binary/isolinux/splash.png
+          cp config/includes.binary/isolinux/splash.png config/includes.binary/boot/grub/splash.png
+          [ -f /wallpaper.png ] && cp /wallpaper.png config/includes.chroot/usr/share/backgrounds/nushki.png
+
+          cat > $T/nushki.plymouth <<'PLY'
+          [Plymouth Theme]
+          Name=Nushki
+          Description=Nushki OS boot and shutdown screen
+          ModuleName=script
+
+          [script]
+          ImageDir=/usr/share/plymouth/themes/nushki
+          ScriptFile=/usr/share/plymouth/themes/nushki/nushki.script
+          PLY
+
+          cat > $T/nushki.script <<'SCR'
+          Window.SetBackgroundTopColor(0.04, 0.06, 0.12);
+          Window.SetBackgroundBottomColor(0.11, 0.17, 0.35);
+          logo.image = Image("logo.png");
+          logo.sprite = Sprite(logo.image);
+          logo.sprite.SetX(Window.GetX() + Window.GetWidth() / 2 - logo.image.GetWidth() / 2);
+          logo.sprite.SetY(Window.GetY() + Window.GetHeight() / 2 - logo.image.GetHeight() / 2);
+          SCR
+
+          cat > config/includes.chroot/etc/lightdm/lightdm-gtk-greeter.conf <<'GRT'
+          [greeter]
+          background=/usr/share/backgrounds/nushki.png
+          default-user-image=#avatar-default
+          GRT
+
+          cat > config/includes.chroot/etc/default/grub.d/nushki.cfg <<'GRB'
+          GRUB_DISTRIBUTOR="Nushki OS"
+          GRUB_CMDLINE_LINUX_DEFAULT="quiet splash"
+          GRB
+
+          cat > config/includes.chroot/etc/apt/apt.conf.d/20auto-upgrades <<'APT'
+          APT::Periodic::Update-Package-Lists "1";
+          APT::Periodic::Unattended-Upgrade "1";
+          APT::Periodic::AutocleanInterval "7";
+          APT
+          cat > config/includes.chroot/etc/apt/apt.conf.d/52nushki-updates <<'APT'
+          Unattended-Upgrade::Origins-Pattern {
+            "origin=Debian,codename=${distro_codename}-security";
+            "origin=Debian,codename=${distro_codename}-updates";
+            "origin=Debian,codename=${distro_codename}-backports";
+          };
+          Unattended-Upgrade::Automatic-Reboot "false";
+          APT
+
+          cat > config/hooks/normal/9100-boot-menu.hook.binary <<'BIN'
+          #!/bin/sh
+          for f in binary/isolinux/*.cfg binary/boot/grub/*.cfg; do
+            [ -f "$f" ] && sed -i 's/Debian GNU\/Linux/Nushki OS/g; s/Debian Live/Nushki OS Live/g' "$f"
+          done
+          exit 0
+          BIN
+          chmod +x config/hooks/normal/9100-boot-menu.hook.binary
 
           lb build
           cp *.iso /out/
@@ -48,6 +217,8 @@ jobs:
           mkdir out
           docker run --rm --privileged \
             -v "$PWD/build.sh:/build.sh" -v "$PWD/out:/out" \
+            -v "$PWD/pcsx2.AppImage:/pcsx2.AppImage" \
+            -v "$PWD/wallpaper.png:/wallpaper.png" \
             debian:trixie bash /build.sh
 
       - name: Upload ISO
@@ -56,3 +227,11 @@ jobs:
           name: Nushki-ISO
           path: out/*.iso
           compression-level: 0
+
+      - name: Publish release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v1.0
+          name: Nushki OS 1.0
+          body: "Nushki OS by Nushki Soft and Games. Developer: Toheed Ahmed."
+          files: out/*.iso
