@@ -1,0 +1,271 @@
+name: Build NOVA OS 0.2 Custom UI
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-nova:
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+
+    steps:
+      - name: Checkout NOVA OS source
+        uses: actions/checkout@v4
+
+      - name: Create NOVA 0.2 interface assets
+        shell: bash
+        run: |
+          mkdir -p nova-ui out
+
+          cat > nova-ui/index.html <<'HTML'
+          <!doctype html>
+          <html lang="en">
+          <head>
+          <meta charset="utf-8">
+          <meta name="viewport" content="width=device-width,initial-scale=1">
+          <title>NOVA OS 0.2</title>
+          <style>
+          *{box-sizing:border-box}
+          body{margin:0;color:#eaf5ff;font:15px "DejaVu Sans",sans-serif;background:#05091b;overflow:hidden}
+          .wall{position:fixed;inset:0;background:radial-gradient(ellipse at 75% 25%,#263b99 0,#14154d 28%,transparent 55%),radial-gradient(ellipse at 60% 80%,#5d1e8e 0,transparent 35%),linear-gradient(135deg,#030718,#10163c 55%,#060b22)}
+          .wall:before{content:"";position:absolute;width:560px;height:560px;border-radius:50%;right:14%;top:8%;border:3px solid #63dfff;box-shadow:0 0 50px #287eff,inset 0 0 55px #6c5aff;background:radial-gradient(circle at 35% 30%,#8cecff,#233f98 40%,#090b2d 75%);opacity:.65}
+          .stars{position:absolute;inset:0;background-image:radial-gradient(#fff 1px,transparent 1px),radial-gradient(#65dfff 1px,transparent 1px);background-size:130px 130px,190px 190px;opacity:.35}
+          .top{position:absolute;top:0;left:0;right:0;height:42px;background:#071126c9;border-bottom:1px solid #537fff55;display:flex;align-items:center;padding:0 20px;gap:25px;backdrop-filter:blur(20px)}
+          .brand{font-size:19px;font-weight:700;letter-spacing:2px}
+          .brand b{color:#40dfff}
+          .search{margin:auto;width:min(38vw,520px);padding:8px 18px;border:1px solid #8b83ff88;border-radius:24px;background:#121a3dbb;color:#bcd4ff}
+          .rail{position:absolute;left:12px;top:65px;bottom:90px;display:flex;flex-direction:column;gap:18px}
+          .rail button{width:65px;height:67px;border:0;background:#121e45aa;color:#e6f4ff;border-radius:15px;font-size:11px;box-shadow:0 0 15px #2a65ff22}
+          .rail span{display:block;font-size:25px;margin-bottom:5px}
+          .welcome{position:absolute;left:8%;top:20%;width:530px;border:1px solid #8a70ff;border-radius:24px;background:linear-gradient(140deg,#111b40e8,#080e2be8);box-shadow:0 0 35px #613bff77;padding:25px;backdrop-filter:blur(24px)}
+          h1{font-size:38px;margin:0 0 8px}
+          h1 em{font-style:normal;color:#50dcff}
+          .sub{color:#afc9ec;margin-bottom:22px}
+          .apps{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+          .app{background:#18244b;border:1px solid #5368b555;border-radius:14px;padding:17px 8px;text-align:center}
+          .app i{display:block;font-style:normal;font-size:30px;margin-bottom:8px}
+          .right{position:absolute;right:25px;top:70px;width:270px;display:flex;flex-direction:column;gap:15px}
+          .card{border:1px solid #7c8eff77;background:#111a3dcc;backdrop-filter:blur(20px);border-radius:20px;padding:20px;box-shadow:0 0 25px #315aff22}
+          .clock{font-size:43px}
+          .muted{color:#a9c3e9}
+          .meters{display:flex;justify-content:space-between;margin-top:18px}
+          .meter{border:5px solid #476eff;border-radius:50%;width:62px;height:62px;display:grid;place-items:center;font-size:12px}
+          .dock{position:absolute;bottom:20px;left:50%;transform:translateX(-50%);display:flex;gap:12px;padding:12px 22px;border:1px solid #8a83ff;border-radius:24px;background:#0c153bdc;box-shadow:0 0 30px #6a40ff66;backdrop-filter:blur(20px)}
+          .dock button{border:0;border-radius:12px;width:50px;height:50px;background:#18264c;color:white;font-size:25px}
+          .status{position:absolute;bottom:20px;right:25px;border:1px solid #4e8dff;border-radius:20px;background:#101b3b;padding:13px 20px;color:#bcebd7}
+          .menu{position:absolute;bottom:90px;left:100px;width:440px;padding:20px;border:1px solid #8a70ff;border-radius:22px;background:#0c1439f2;box-shadow:0 0 30px #613bff77;display:none}
+          .menu h2{margin:0 0 15px}
+          .menu .apps{grid-template-columns:repeat(2,1fr)}
+          @media(max-width:900px){.welcome{left:90px;width:calc(100% - 390px);top:18%}.right{width:230px}.search{display:none}}
+          </style>
+          </head>
+          <body>
+          <div class="wall"></div>
+          <div class="stars"></div>
+
+          <header class="top">
+          <div class="brand">NOVA OS <b>0.2</b></div>
+          <span>Dream | Build | Run</span>
+          <div class="search">Search anything... (Ctrl + Space)</div>
+          <span>Wi-Fi | Audio | Battery 86% | 10:24 PM</span>
+          </header>
+
+          <nav class="rail">
+          <button><span>PC</span>Computer</button>
+          <button><span>Bin</span>Trash</button>
+          <button><span>Web</span>Browser</button>
+          <button><span>Shop</span>Store</button>
+          <button><span>Play</span>Games</button>
+          <button><span>Gear</span>Settings</button>
+          </nav>
+
+          <section class="welcome">
+          <h1>Welcome to <em>NOVA OS 0.2</em></h1>
+          <div class="sub">A new desktop experience. Dream it. Build it. Run it.</div>
+          <div class="apps">
+          <div class="app"><i>WEB</i>Browser</div>
+          <div class="app"><i>FILE</i>Files</div>
+          <div class="app"><i>CLI</i>Terminal</div>
+          <div class="app"><i>DEV</i>Code</div>
+          <div class="app"><i>ART</i>Graphics</div>
+          <div class="app"><i>PLAY</i>Media</div>
+          <div class="app"><i>NOTE</i>Notes</div>
+          <div class="app"><i>CALC</i>Calculator</div>
+          <div class="app"><i>SET</i>Settings</div>
+          </div>
+          <p class="muted">Created by Toheed Mengal | AI design and workflow contributions: ChatGPT + Meta AI</p>
+          </section>
+
+          <aside class="right">
+          <div class="card">
+          <div class="clock" id="clock">10:24</div>
+          <div class="muted" id="date">Tuesday</div>
+          <hr>
+          <b>Sunny 22 degrees | Clear</b>
+          <p class="muted">Weather panel demo</p>
+          </div>
+          <div class="card">
+          <b>Wi-Fi System Monitor</b>
+          <div class="meters">
+          <div class="meter">CPU<br>12%</div>
+          <div class="meter">RAM<br>42%</div>
+          <div class="meter">Disk<br>18%</div>
+          </div>
+          <p class="muted">Decorative concept meters</p>
+          </div>
+          <div class="card">
+          <b>Quick Panel</b>
+          <p>On Wi-Fi | On</p>
+          <p>On Bluetooth | On</p>
+          <p>On Dark Mode | On</p>
+          </div>
+          </aside>
+
+          <div class="dock">
+          <button id="launcher">N</button>
+          <button>FILE</button>
+          <button>WEB</button>
+          <button>CLI</button>
+          <button>DEV</button>
+          <button>ART</button>
+          <button>PLAY</button>
+          <button>SET</button>
+          <button>BIN</button>
+          </div>
+
+          <div class="status">Status NOVA UI preview running</div>
+
+          <div class="menu" id="menu">
+          <h2>NOVA Launcher</h2>
+          <div class="apps">
+          <div class="app">FILE | Files</div>
+          <div class="app">WEB | Browser</div>
+          <div class="app">CLI | Terminal</div>
+          <div class="app">SET | Settings</div>
+          </div>
+          </div>
+
+          <script>
+          function tick(){
+            let d=new Date();
+            document.getElementById('clock').textContent=d.toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'});
+            document.getElementById('date').textContent=d.toLocaleDateString([], {weekday:'long',month:'short',day:'numeric'});
+          }
+          tick();
+          setInterval(tick,1000);
+          document.getElementById('launcher').onclick=()=>{
+            let m=document.getElementById('menu');
+            m.style.display=m.style.display==='block'?'none':'block'
+          };
+          document.addEventListener('keydown',e=>{
+            if(e.ctrlKey&&e.code==='Space'){
+              e.preventDefault();
+              document.getElementById('menu').style.display='block'
+            }
+          });
+          </script>
+          </body>
+          </html>
+          HTML
+
+      - name: Build Debian Live base and package NOVA UI
+        run: |
+          set -eux
+          sudo apt-get update
+          sudo apt-get install -y live-build debootstrap squashfs-tools xorriso
+
+          sudo mkdir -p /build/nova
+          sudo chown "$USER:$USER" /build/nova
+          cd /build/nova
+
+          lb config \
+            --mode debian \
+            --distribution trixie \
+            --architectures amd64 \
+            --binary-images iso-hybrid \
+            --archive-areas "main contrib non-free non-free-firmware" \
+            --image-name nova-os-0.2 \
+            --iso-volume NOVA_OS_02 \
+            --debian-installer none \
+            --bootappend-live "boot=live components hostname=nova username=nova quiet"
+
+          mkdir -p config/package-lists \
+            config/includes.chroot/opt/nova/ui \
+            config/includes.chroot/usr/local/bin \
+            config/includes.chroot/etc/skel/.config/autostart \
+            config/includes.chroot/usr/local/share/nova \
+            config/hooks/normal
+
+          cp "$GITHUB_WORKSPACE/nova-ui/index.html" config/includes.chroot/opt/nova/ui/index.html
+
+          cat > config/package-lists/nova.list.chroot <<'PKG'
+          live-boot
+          live-config
+          task-xfce-desktop
+          lightdm
+          xfce4-terminal
+          thunar
+          mousepad
+          firefox-esr
+          network-manager
+          network-manager-gnome
+          sudo
+          fonts-dejavu-core
+          x11-xserver-utils
+          chromium
+          PKG
+
+          cat > config/includes.chroot/usr/local/bin/nova-shell <<'SCRIPT'
+          #!/bin/sh
+          exec chromium --no-first-run --disable-session-crashed-bubble --disable-infobars --kiosk file:///opt/nova/ui/index.html
+          SCRIPT
+
+          chmod +x config/includes.chroot/usr/local/bin/nova-shell
+
+          cat > config/includes.chroot/etc/skel/.config/autostart/nova-shell.desktop <<'APP'
+          [Desktop Entry]
+          Type=Application
+          Name=NOVA OS 0.2 Shell
+          Exec=/usr/local/bin/nova-shell
+          Terminal=false
+          X-GNOME-Autostart-enabled=true
+          APP
+
+          cat > config/includes.chroot/usr/local/share/nova/about.txt <<'ABOUT'
+          NOVA OS 0.2 UI PROTOTYPE
+          Linux base: Debian GNU/Linux 13 (Trixie)
+          Desktop foundation: XFCE
+          NOVA interface: custom HTML/CSS/JavaScript fullscreen shell prototype
+          Project creator: Toheed Mengal
+          AI contributors: ChatGPT and Meta AI
+          UI panels and system meters are a visual prototype; they do not yet control
+          native system settings or report live resource usage.
+          ABOUT
+
+          cat > config/hooks/normal/9000-nova-branding.hook.chroot <<'HOOK'
+          #!/bin/sh
+          set -e
+          sed -i 's/^PRETTY_NAME=.*/PRETTY_NAME="NOVA OS 0.2"/' /etc/os-release || true
+          sed -i 's/^NAME=.*/NAME="NOVA OS"/' /etc/os-release || true
+          cp /usr/local/share/nova/about.txt /etc/motd
+          HOOK
+
+          chmod +x config/hooks/normal/9000-nova-branding.hook.chroot
+
+          lb build
+
+          mkdir -p /out
+          cp *.iso /out/
+
+      - name: Upload NOVA OS 0.2 ISO
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: NOVA-OS-0.2-UI-ISO
+          path: out/*.iso
+          if-no-files-found: warn
+          compression-level: 0
+          retention-days: 7
